@@ -1,0 +1,12 @@
+name: butwal
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy
+  - pandas
+  - matplotlib
+  - geopandas
+  - rasterio
+  - tabulate
+  - jupyterlab

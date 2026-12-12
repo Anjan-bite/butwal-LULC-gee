@@ -2,7 +2,9 @@
 
 **How much has urban expansion changed storm runoff in a fast-growing Nepali city?**
 
-This project maps land use / land cover (LULC) in Butwal Sub-Metropolitan City for 2010 and 2025 from Landsat imagery with a Random Forest classifier in Google Earth Engine, then estimates how the observed urban growth changes design-storm runoff using the SCS Curve Number method.
+This project maps land use / land cover (LULC) in Butwal Sub-Metropolitan City for 2010 and 2025 from Landsat imagery with a Random Forest classifier in Google Earth Engine, then estimates how the observed urban growth changes design-storm runoff using the SCS Curve Number method. Figures and tables are produced in Python from the Earth Engine exports.
+
+![Land cover of Butwal, 2010 and 2025](figures/fig1_lulc_maps.png)
 
 > Author: Anjan Gaire Sharma, B.E. Civil Engineering (Pulchowk Campus, IOE)
 
@@ -12,7 +14,7 @@ This project maps land use / land cover (LULC) in Butwal Sub-Metropolitan City f
 
 | | 2010 | 2025 | Change |
 |---|---|---|---|
-| Built-up area (km², observed maps) | 10.25 | 12.51 | **+2.26 (+22%)** |
+| Built-up area (km², observed maps) | 10.25 | 12.52 | **+2.27 (+22%)** |
 | New built-up on former agricultural / bare land (km²) | | | **5.58** |
 | Classification overall accuracy / Kappa | 0.875 / 0.83 | 0.90 / 0.86 | |
 
@@ -25,7 +27,11 @@ This project maps land use / land cover (LULC) in Butwal Sub-Metropolitan City f
 | 50-yr | 235.6 | 16.84 | 16.89 | +0.3% |
 | 100-yr | 254.2 | 18.56 | 18.61 | +0.3% |
 
+![Urban growth 2010–2025](figures/fig3_urban_growth.png)
+
 **Interpretation.** Built-up area grew by about half when new construction is counted (10.3 → 15.8 km² in the scenario), mostly on farmland. Yet the city-wide runoff *volume* for large daily storms rose by less than 1%, because (1) only about 6% of the city area changed, (2) farmland on Butwal's soils already has a high curve number (CN 85 vs 90 for residential), and (3) during very large storms even pervious land produces most of its rain as runoff. Urbanization is expected to matter more for **peak flow and timing** (faster drainage through paved surfaces and drains) and for **small, frequent storms**, which the daily-volume Curve Number method does not capture.
+
+![Change in 10-year storm runoff](figures/fig6_runoff_change.png)
 
 ---
 
@@ -37,7 +43,7 @@ This project maps land use / land cover (LULC) in Butwal Sub-Metropolitan City f
 | SRTM 30 m elevation | NASA, via Earth Engine | Elevation and slope inputs |
 | CHIRPS daily rainfall 1981–2025 (~5 km) | UCSB Climate Hazards Center | Annual maximum daily rainfall, design storms |
 | HiHydroSoil v2.0 hydrologic soil groups (250 m) | FutureWater, via the Earth Engine community catalog | Soil group A–D for curve numbers |
-| Municipal boundary of Butwal | Open Data Nepal (753 local units) | Study area |
+| Municipal boundary of Butwal | Open Data Nepal (753 local units) | Study area: the 98.4 km² of Butwal's 101.7 km² inside the mapped Landsat extent |
 | Google Earth Pro historical imagery (Dec 2009) and current imagery | Google / Maxar | Visual labeling of training points |
 
 ## Method
@@ -63,6 +69,15 @@ Landsat images (dry season)          your labeled points (built, agri, forest, b
 3. **Classification** (`gee/03_classify.js`): 14 inputs per pixel (6 reflectance bands, NDVI, NDBI, MNDWI, 10th and 90th percentile NDVI over the season, 3×3 NIR standard deviation, elevation, slope). Random Forest with 200 trees, seeded 70/30 train/test split.
 4. **Change analysis** (`gee/04_change_analysis.js`): class areas and a from–to transition matrix inside the municipal boundary.
 5. **Runoff** (`gee/05_runoff.js`): curve numbers from USDA TR-55 by land cover and soil group; design storms from a Gumbel (method of moments) fit to CHIRPS annual maximum daily rainfall, multiplied by 1.13 to convert calendar-day totals to 24-hour maxima; SCS runoff `Q = (P − 0.2S)² / (P + 0.8S)`, `S = 25400/CN − 254` (mm).
+6. **Figures and tables** (`notebooks/butwal_figures.ipynb`): reads the exported GeoTIFFs and CSVs, cuts them to the study area, recomputes class areas and transitions independently of Earth Engine (they agree within 0.02 km²), and draws all figures.
+
+### Design storms
+
+![Rainfall frequency](figures/fig5_rainfall_frequency.png)
+
+Annual maximum daily rainfall over Butwal (CHIRPS, 1981–2025) averages 130 mm (standard deviation 30 mm). The method-of-moments Gumbel fit gives 24-hour design storms of 142, 192, 237 and 255 mm for the 2, 10, 50 and 100-year return periods. It slightly underestimates the 4–15-year events and overestimates the two largest years; a GEV fit is a possible refinement.
+
+![Annual maximum daily rainfall](figures/fig4_annual_max_rainfall.png)
 
 ### Curve numbers used (TR-55)
 
@@ -86,6 +101,28 @@ Overall accuracy and Kappa on a held-out 30% of points:
 
 Adding seasonal NDVI and texture raised 2025 accuracy from 0.80 to 0.90, mainly by separating built-up from fallow fields.
 
+![Index values at the training points](figures/fig7_training_signatures.png)
+
+### Land cover change (km²), Butwal study area
+
+| | 2010 | 2025 | Change |
+|---|---|---|---|
+| Built-up | 10.25 | 12.52 | +2.27 (+22%) |
+| Agriculture | 36.78 | 31.51 | −5.27 (−14%) |
+| Forest | 45.61 | 49.19 | +3.58 (+8%) |
+| River channel / bare | 5.77 | 5.19 | −0.58 (−10%) |
+
+From–to transitions (rows 2010, columns 2025, km²):
+
+| 2010 \ 2025 | Built-up | Agriculture | Forest | River / bare |
+|---|---|---|---|---|
+| Built-up | 6.93 | 1.86 | 0.04 | 1.42 |
+| Agriculture | 3.43 | 28.78 | 3.71 | 0.86 |
+| Forest | 0.04 | 0.19 | 45.21 | 0.18 |
+| River / bare | 2.12 | 0.68 | 0.23 | 2.74 |
+
+![Area by land cover class](figures/fig2_class_areas.png)
+
 ## Design decisions and why
 
 - **Water merged with bare land.** The dry-season Tinau channel (about 20–40 m wide) is narrower than a 30 m pixel; points on visible water had mean MNDWI below 0 (sand and vegetation dominated), so a separate water class could not be trained reliably.
@@ -100,6 +137,7 @@ Adding seasonal NDVI and texture raised 2025 accuracy from 0.80 to 0.90, mainly 
 - **No runoff validation.** There are no discharge observations for Butwal's urban drainage, so runoff is modeled, not measured. TR-55 curve numbers were developed for US conditions.
 - **CHIRPS rainfall** (~5 km) is known to underestimate extreme rainfall in parts of Nepal's hills; the 1.13 daily-to-24-hour factor is a general correction.
 - **Volume only.** The daily Curve Number method does not represent peak flow, drainage networks or time of concentration.
+- **Western tip of Butwal not mapped.** 3.3 km² (3%) of the municipality, mostly farmland, lies west of the Landsat extent used (83.38 °E).
 - **Tilottama not included.** Much of the newest growth is south of Butwal in Tilottama Municipality, which extends beyond the mapped area.
 
 ## Possible extensions
@@ -117,8 +155,9 @@ butwal-urban-runoff/
 ├── README.md
 ├── gee/            Earth Engine scripts (JavaScript), run in order 01 → 05
 ├── data/           exported tables (training points, transitions, runoff, rainfall)
-├── figures/        maps and charts
-└── notebooks/      Python analysis and figures
+├── figures/        maps and charts (made by the notebook)
+├── notebooks/      Python analysis and figures
+└── environment.yml conda environment for the notebook
 ```
 
 ## How to reproduce
@@ -126,6 +165,15 @@ butwal-urban-runoff/
 1. Create an Earth Engine account and Cloud project; set `PROJECT` at the top of each script.
 2. Run `gee/01` to inspect composites, `gee/02` to draw and export training points (repeat per year), `gee/03` to classify and export each year's map, then `gee/04` and `gee/05`.
 3. Upload a municipal boundary shapefile and set `BOUNDARY` in scripts 04 and 05.
+4. Export the GeoTIFFs and CSVs to Google Drive, then:
+   ```
+   conda env create -f environment.yml
+   conda activate butwal
+   jupyter lab notebooks/butwal_figures.ipynb
+   ```
+   Set `DATA_DIR` in the first code cell to your export folder and run all cells.
+
+Note: Earth Engine writes masked pixels as 0 in GeoTIFF exports, which is also the built-up class code. The notebook removes them by cutting to the exact mapped rectangle; for new exports, `.unmask(255)` before exporting avoids the issue.
 
 ## References
 
